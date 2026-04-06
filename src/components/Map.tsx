@@ -17,13 +17,23 @@ const CLUSTER_COLORS: [number, number, number][] = [
 
 const HIGHLIGHT_COLOR: [number, number, number] = [255, 215, 0];
 
-const INITIAL_VIEW_STATE = {
-  longitude: 0,
-  latitude: 0,
-  zoom: 2,
-  pitch: 0,
-  bearing: 0,
-};
+const SIDEBAR_WIDTH = 340;
+
+function getInitialViewState() {
+  const dataCenter = { lng: 0.5, lat: 4.6 };
+  const zoom = 4.8;
+  const screenWidth = window.innerWidth;
+  const visibleWidth = screenWidth - SIDEBAR_WIDTH;
+  const offsetPx = (screenWidth - visibleWidth) / 2;
+  const degreesPerPx = 360 / (256 * Math.pow(2, zoom));
+  return {
+    longitude: dataCenter.lng + offsetPx * degreesPerPx,
+    latitude: dataCenter.lat,
+    zoom,
+    pitch: 0,
+    bearing: 0,
+  };
+}
 
 interface MapProps {
   papers: Paper[];
@@ -33,7 +43,7 @@ interface MapProps {
 }
 
 export default function Map({ papers, searchResults, onHover, onClick }: MapProps) {
-  const [viewState, setViewState] = useState(INITIAL_VIEW_STATE);
+  const [viewState, setViewState] = useState(getInitialViewState);
   const hoveredRef = React.useRef<Paper | null>(null);
 
   const highlightSet = useMemo(() => {
