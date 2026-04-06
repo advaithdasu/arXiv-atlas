@@ -3,6 +3,7 @@ import { useState, useRef, useCallback } from "react";
 interface SearchBarProps {
   disabled: boolean;
   loading: boolean;
+  modelProgress: number | null; // 0-1 during model load, null when ready
   onSearch: (query: string) => void;
   onClear: () => void;
 }
@@ -10,6 +11,7 @@ interface SearchBarProps {
 export default function SearchBar({
   disabled,
   loading,
+  modelProgress,
   onSearch,
   onClear,
 }: SearchBarProps) {
@@ -30,20 +32,26 @@ export default function SearchBar({
 
       debounceRef.current = setTimeout(() => {
         onSearch(text.trim());
-      }, 300);
+      }, 500);
     },
     [onSearch, onClear]
   );
+
+  const placeholder = disabled
+    ? modelProgress !== null
+      ? `Loading search model... ${Math.round((modelProgress ?? 0) * 100)}%`
+      : "Loading embeddings..."
+    : "Search papers...";
 
   return (
     <div className="search-bar">
       <input
         type="text"
-        placeholder={disabled ? "Loading embeddings..." : "Search papers..."}
+        placeholder={placeholder}
         value={value}
         onChange={handleChange}
         disabled={disabled}
-        title={disabled ? "Loading embeddings..." : ""}
+        title={disabled ? placeholder : ""}
       />
       {loading && <span className="search-spinner">Searching...</span>}
     </div>

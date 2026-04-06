@@ -1,15 +1,9 @@
-import { useMemo } from "react";
 import type { Paper } from "../lib/embeddings";
-import { latexToHtml } from "../lib/latex";
+import PaperTitle from "./PaperTitle";
 
 interface MobilePopupProps {
   paper: Paper | null;
   onClose: () => void;
-}
-
-function PaperTitle({ title }: { title: string }) {
-  const html = useMemo(() => latexToHtml(title), [title]);
-  return <span dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export default function MobilePopup({ paper, onClose }: MobilePopupProps) {
