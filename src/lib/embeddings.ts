@@ -9,7 +9,7 @@ export interface Paper {
 }
 
 let embeddingsArray: Float16Array | null = null;
-let embeddingDim = 384;
+const embeddingDim = 384;
 
 export async function loadEmbeddings(
   paperCount: number

@@ -16,9 +16,7 @@ async function embedQuery(text: string): Promise<number[]> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
-      signal: AbortController.prototype === undefined
-        ? abortController!.signal
-        : abortController!.signal,
+      signal: abortController!.signal,
     });
 
   let res: Response;
