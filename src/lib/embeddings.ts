@@ -1,7 +1,6 @@
 export interface Paper {
   id: string;
   title: string;
-  abstract: string;
   categories: string[];
   x: number;
   y: number;

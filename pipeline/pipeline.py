@@ -266,7 +266,6 @@ def export(papers: list[dict], coords: np.ndarray,
         records.append({
             "id": paper["id"],
             "title": paper["title"],
-            "abstract": paper["abstract"],
             "categories": paper["categories"],
             "x": float(coords[i, 0]),
             "y": float(coords[i, 1]),

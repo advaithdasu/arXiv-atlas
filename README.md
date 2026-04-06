@@ -52,7 +52,7 @@ src/
     search.ts              Search orchestration: embed → rank → return top 100
 
 public/data/
-  final.json              Paper metadata + 2D coordinates + cluster labels (~155MB)
+  final.json              Paper metadata + 2D coordinates + cluster labels (~15-20MB)
   embeddings.bin          Float16 embeddings, N × 384, row-major, no header (~80MB)
 ```
 
@@ -78,7 +78,6 @@ Papers are sourced from public arXiv datasets on HuggingFace, filtered to 2026 p
 {
   "id": "2601.12345",
   "title": "...",
-  "abstract": "...",
   "categories": ["cs.LG", "cs.AI"],
   "x": 12.34,
   "y": -5.67,
