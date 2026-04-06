@@ -95,12 +95,47 @@
 }
 
 /* Hover card */
+.sidebar-section {
+  margin-bottom: 12px;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
 .hover-card {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 16px;
+}
+
+.hover-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.close-btn:hover {
+  color: var(--text);
 }
 
 .hover-card h3 {
@@ -202,4 +237,49 @@
 .error-screen p {
   color: var(--text-muted);
   max-width: 400px;
+}
+
+/* Mobile popup card (shown instead of sidebar) */
+.mobile-popup {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    display: none;
+  }
+
+  .ui-overlay {
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 32px);
+  }
+
+  .search-bar {
+    width: 100%;
+  }
+
+  .search-bar input {
+    width: 100%;
+  }
+
+  .mobile-popup {
+    display: block;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding: 16px;
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  .mobile-popup .hover-card {
+    margin-bottom: 0;
+  }
 }

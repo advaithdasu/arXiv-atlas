@@ -3,6 +3,7 @@ import toast, { Toaster } from "react-hot-toast";
 import Map from "./components/Map";
 import SearchBar from "./components/SearchBar";
 import Sidebar from "./components/Sidebar";
+import MobilePopup from "./components/MobilePopup";
 import { loadEmbeddings, type Paper } from "./lib/embeddings";
 import { search, type SearchResult } from "./lib/search";
 import "./App.css";
@@ -23,6 +24,7 @@ export default function App() {
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
   const [hoveredPaper, setHoveredPaper] = useState<Paper | null>(null);
+  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
   const [webglSupported] = useState(checkWebGL);
 
   // Load papers (final.json)
@@ -84,6 +86,7 @@ export default function App() {
             papers={papers}
             searchResults={searchResults}
             onHover={setHoveredPaper}
+            onClick={setSelectedPaper}
           />
         )}
       </div>
@@ -102,6 +105,12 @@ export default function App() {
         papers={papers}
         results={searchResults}
         hoveredPaper={hoveredPaper}
+        selectedPaper={selectedPaper}
+        onClearSelected={() => setSelectedPaper(null)}
+      />
+      <MobilePopup
+        paper={selectedPaper}
+        onClose={() => setSelectedPaper(null)}
       />
     </div>
   );
