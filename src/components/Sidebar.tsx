@@ -1,22 +1,17 @@
-import { useMemo } from "react";
 import type { Paper } from "../lib/embeddings";
 import type { SearchResult } from "../lib/search";
-import { latexToHtml } from "../lib/latex";
-
-function PaperTitle({ title }: { title: string }) {
-  const html = useMemo(() => latexToHtml(title), [title]);
-  return <span dangerouslySetInnerHTML={{ __html: html }} />;
-}
+import PaperTitle from "./PaperTitle";
 
 interface SidebarProps {
   papers: Paper[];
   results: SearchResult[] | null;
+  normalizedScores: Float32Array | null;
   hoveredPaper: Paper | null;
   selectedPaper: Paper | null;
   onClearSelected: () => void;
 }
 
-export default function Sidebar({ papers, results, hoveredPaper, selectedPaper, onClearSelected }: SidebarProps) {
+export default function Sidebar({ papers, results, normalizedScores, hoveredPaper, selectedPaper, onClearSelected }: SidebarProps) {
   const topResults = results?.slice(0, 10) ?? [];
   const showHover = hoveredPaper && hoveredPaper.id !== selectedPaper?.id;
 
@@ -95,7 +90,9 @@ export default function Sidebar({ papers, results, hoveredPaper, selectedPaper, 
                     <PaperTitle title={paper.title} />
                   </a>
                   <span className="result-score">
-                    {(r.score * 100).toFixed(0)}%
+                    {normalizedScores
+                      ? (normalizedScores[r.index] * 100).toFixed(0)
+                      : (r.score * 100).toFixed(0)}%
                   </span>
                 </li>
               );

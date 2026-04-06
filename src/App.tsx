@@ -4,8 +4,8 @@ import Map from "./components/Map";
 import SearchBar from "./components/SearchBar";
 import Sidebar from "./components/Sidebar";
 import MobilePopup from "./components/MobilePopup";
-import { loadEmbeddings, type Paper } from "./lib/embeddings";
-import { search, type SearchResult } from "./lib/search";
+import { type Paper, normalizeScores } from "./lib/embeddings";
+import { initSearch, search, type SearchResult } from "./lib/search";
 import "./App.css";
 
 function checkWebGL(): boolean {
@@ -19,10 +19,12 @@ function checkWebGL(): boolean {
 
 export default function App() {
   const [papers, setPapers] = useState<Paper[]>([]);
-  const [embeddingsReady, setEmbeddingsReady] = useState(false);
-  const [embeddingsError, setEmbeddingsError] = useState<string | null>(null);
+  const [searchReady, setSearchReady] = useState(false);
+  const [modelProgress, setModelProgress] = useState<number | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
+  const [normalizedScores, setNormalizedScores] = useState<Float32Array | null>(null);
+  const [topResults, setTopResults] = useState<SearchResult[] | null>(null);
   const [hoveredPaper, setHoveredPaper] = useState<Paper | null>(null);
   const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
   const [webglSupported] = useState(checkWebGL);
@@ -38,31 +40,41 @@ export default function App() {
       .catch((err) => console.error("Failed to load papers:", err));
   }, []);
 
-  // Load embeddings after papers are loaded
+  // Initialize search Worker after papers are loaded
   useEffect(() => {
     if (papers.length === 0) return;
-    loadEmbeddings(papers.length)
-      .then(() => setEmbeddingsReady(true))
-      .catch((err) => {
-        console.error("Failed to load embeddings:", err);
-        setEmbeddingsError("Embeddings unavailable");
-      });
+
+    initSearch(papers.length, {
+      onProgress: (progress) => setModelProgress(progress),
+      onReady: () => {
+        setSearchReady(true);
+        setModelProgress(null);
+      },
+      onError: (message) => {
+        setSearchError(message);
+        setModelProgress(null);
+      },
+    });
   }, [papers.length]);
 
   const handleSearch = useCallback(async (query: string) => {
     setSearching(true);
     try {
-      const results = await search(query);
-      setSearchResults(results);
+      const response = await search(query);
+      setNormalizedScores(normalizeScores(response.scores));
+      setTopResults(response.topK);
+      setSearching(false);
     } catch (err) {
+      // Ignore cancellation errors (expected when typing fast)
+      if (err instanceof Error && err.message === "Cancelled") return;
       toast.error(err instanceof Error ? err.message : "Search failed");
-    } finally {
       setSearching(false);
     }
   }, []);
 
   const handleClear = useCallback(() => {
-    setSearchResults(null);
+    setNormalizedScores(null);
+    setTopResults(null);
   }, []);
 
   if (!webglSupported) {
@@ -84,7 +96,7 @@ export default function App() {
         {papers.length > 0 && (
           <Map
             papers={papers}
-            searchResults={searchResults}
+            scores={normalizedScores}
             onHover={setHoveredPaper}
             onClick={setSelectedPaper}
           />
@@ -92,18 +104,20 @@ export default function App() {
       </div>
       <div className="ui-overlay">
         <SearchBar
-          disabled={!embeddingsReady}
+          disabled={!searchReady}
           loading={searching}
+          modelProgress={modelProgress}
           onSearch={handleSearch}
           onClear={handleClear}
         />
-        {embeddingsError && (
-          <div className="embeddings-error">{embeddingsError}</div>
+        {searchError && (
+          <div className="embeddings-error">{searchError}</div>
         )}
       </div>
       <Sidebar
         papers={papers}
-        results={searchResults}
+        results={topResults}
+        normalizedScores={normalizedScores}
         hoveredPaper={hoveredPaper}
         selectedPaper={selectedPaper}
         onClearSelected={() => setSelectedPaper(null)}

@@ -1,65 +1,141 @@
-import { getEmbeddings, findTopK } from "./embeddings";
-
 export interface SearchResult {
   index: number;
   score: number;
 }
 
-let abortController: AbortController | null = null;
+export interface SearchResponse {
+  scores: Float32Array;
+  topK: SearchResult[];
+}
 
-async function embedQuery(text: string): Promise<number[]> {
-  if (abortController) abortController.abort();
-  abortController = new AbortController();
+type WorkerResult =
+  | { type: "model-progress"; progress: number }
+  | { type: "embeddings-ready" }
+  | { type: "ready" }
+  | { type: "result"; requestId: number; scores: Float32Array; topK: SearchResult[] }
+  | { type: "error"; phase: "init" | "search"; message: string };
 
-  const doFetch = () =>
-    fetch(`${import.meta.env.BASE_URL}api/embed`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-      signal: abortController!.signal,
-    });
+let worker: Worker | null = null;
+let isReady = false;
+let nextRequestId = 0;
+let pendingResolve: ((response: SearchResponse) => void) | null = null;
+let pendingReject: ((error: Error) => void) | null = null;
+let pendingRequestId = -1;
 
-  let res: Response;
+type ProgressCallback = (progress: number) => void;
+type ReadyCallback = () => void;
+type ErrorCallback = (message: string) => void;
+
+let onProgress: ProgressCallback | null = null;
+let onReady: ReadyCallback | null = null;
+let onError: ErrorCallback | null = null;
+
+export function initSearch(
+  paperCount: number,
+  callbacks: {
+    onProgress?: ProgressCallback;
+    onReady?: ReadyCallback;
+    onError?: ErrorCallback;
+  }
+): void {
+  if (worker) return; // Already initialized
+
+  onProgress = callbacks.onProgress ?? null;
+  onReady = callbacks.onReady ?? null;
+  onError = callbacks.onError ?? null;
+
   try {
-    res = await withTimeout(doFetch(), 3000);
-  } catch {
-    // Retry once
-    try {
-      res = await withTimeout(doFetch(), 3000);
-    } catch {
-      throw new Error("Search unavailable — check your connection");
-    }
+    worker = new Worker(
+      new URL("./embedding-worker.ts", import.meta.url),
+      { type: "module" }
+    );
+  } catch (err) {
+    onError?.(`Search unavailable: ${err instanceof Error ? err.message : "Worker creation failed"}`);
+    return;
   }
 
-  if (!res.ok) {
-    // Retry once on error
-    try {
-      res = await withTimeout(doFetch(), 3000);
-    } catch {
-      throw new Error("Search unavailable — check your connection");
+  worker.onmessage = (e: MessageEvent<WorkerResult>) => {
+    const msg = e.data;
+
+    switch (msg.type) {
+      case "model-progress":
+        onProgress?.(msg.progress);
+        break;
+
+      case "embeddings-ready":
+        // Embeddings loaded, model may still be loading
+        break;
+
+      case "ready":
+        isReady = true;
+        onReady?.();
+        break;
+
+      case "result":
+        if (msg.requestId === pendingRequestId && pendingResolve) {
+          pendingResolve({ scores: msg.scores, topK: msg.topK });
+          pendingResolve = null;
+          pendingReject = null;
+        }
+        // Stale results (requestId mismatch) are silently discarded
+        break;
+
+      case "error":
+        if (msg.phase === "init") {
+          // Allow retry by resetting worker
+          worker?.terminate();
+          worker = null;
+          isReady = false;
+          onError?.(msg.message);
+        } else if (pendingReject) {
+          pendingReject(new Error(msg.message));
+          pendingResolve = null;
+          pendingReject = null;
+        }
+        break;
     }
-    if (!res.ok) {
-      throw new Error("Search unavailable — check your connection");
+  };
+
+  worker.onerror = (err) => {
+    // Reject any pending search promise so it doesn't hang
+    if (pendingReject) {
+      pendingReject(new Error(err.message));
+      pendingResolve = null;
+      pendingReject = null;
     }
+    // Allow retry
+    worker?.terminate();
+    worker = null;
+    isReady = false;
+    onError?.(`Search worker error: ${err.message}`);
+  };
+
+  const baseURL = import.meta.env.BASE_URL;
+  worker.postMessage({ type: "init", paperCount, baseURL });
+}
+
+export async function search(query: string): Promise<SearchResponse> {
+  if (!worker || !isReady) {
+    throw new Error("Search not ready");
   }
 
-  const data = await res.json();
-  return data.embedding;
+  // Cancel any pending search by replacing the resolve/reject
+  if (pendingReject) {
+    pendingReject(new Error("Cancelled"));
+    pendingResolve = null;
+    pendingReject = null;
+  }
+
+  const requestId = nextRequestId++;
+  pendingRequestId = requestId;
+
+  return new Promise<SearchResponse>((resolve, reject) => {
+    pendingResolve = resolve;
+    pendingReject = reject;
+    worker!.postMessage({ type: "search", text: query, requestId });
+  });
 }
 
-function withTimeout(fetchPromise: Promise<Response>, ms: number): Promise<Response> {
-  return Promise.race([
-    fetchPromise,
-    new Promise<Response>((_, reject) =>
-      setTimeout(() => reject(new Error("timeout")), ms)
-    ),
-  ]);
-}
-
-export async function search(query: string): Promise<SearchResult[]> {
-  const embeddings = getEmbeddings();
-  if (!embeddings) throw new Error("Embeddings not loaded");
-
-  const queryEmbedding = await embedQuery(query);
-  return findTopK(queryEmbedding, embeddings, 100);
+export function isSearchReady(): boolean {
+  return isReady;
 }

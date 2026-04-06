@@ -1,56 +1,66 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
+import { computeFocusRegion } from "../src/lib/focus";
+import type { Paper } from "../src/lib/embeddings";
 
-describe("search module", () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
+function makePaper(x: number, y: number, cluster_id = 0): Paper {
+  return {
+    id: `${x}-${y}`,
+    title: "test",
+    categories: ["cs.AI"],
+    x,
+    y,
+    cluster_id,
+    cluster_label: "test",
+  };
+}
+
+describe("computeFocusRegion", () => {
+  it("returns weighted centroid of high-score papers", () => {
+    const papers = [
+      makePaper(0, 0),
+      makePaper(10, 10),
+      makePaper(5, 5),
+    ];
+    // Only paper at (10,10) and (5,5) are above threshold
+    const scores = new Float32Array([0.1, 1.0, 0.8]);
+
+    const result = computeFocusRegion(papers, scores, 0.7);
+    expect(result).not.toBeNull();
+    // Centroid should be weighted toward (10,10) since score=1.0 > score=0.8
+    expect(result!.center[0]).toBeGreaterThan(5);
+    expect(result!.center[1]).toBeGreaterThan(5);
   });
 
-  it("embedQuery retries once on failure", async () => {
-    let callCount = 0;
-    global.fetch = vi.fn(async () => {
-      callCount++;
-      if (callCount === 1) {
-        return new Response(null, { status: 500 });
-      }
-      return new Response(
-        JSON.stringify({ embedding: new Array(384).fill(0.1) }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    });
-
-    // Import fresh to avoid module caching issues
-    const { search } = await import("../src/lib/search");
-
-    // Mock getEmbeddings to return a valid Float16Array
-    const embeddings = await import("../src/lib/embeddings");
-    vi.spyOn(embeddings, "getEmbeddings").mockReturnValue(
-      new Float16Array(384)
-    );
-
-    const results = await search("test query");
-    expect(results).toBeDefined();
-    expect(callCount).toBe(2); // first call failed, second succeeded
+  it("returns null when all scores below threshold", () => {
+    const papers = [makePaper(0, 0), makePaper(1, 1)];
+    const scores = new Float32Array([0.1, 0.2]);
+    const result = computeFocusRegion(papers, scores, 0.7);
+    expect(result).toBeNull();
   });
 
-  it("throws after two failures", async () => {
-    global.fetch = vi.fn(async () => {
-      return new Response(null, { status: 500 });
-    });
-
-    const { search } = await import("../src/lib/search");
-    const embeddings = await import("../src/lib/embeddings");
-    vi.spyOn(embeddings, "getEmbeddings").mockReturnValue(
-      new Float16Array(384)
-    );
-
-    await expect(search("test query")).rejects.toThrow("Search unavailable");
+  it("returns null for empty arrays", () => {
+    const result = computeFocusRegion([], new Float32Array([]), 0.7);
+    expect(result).toBeNull();
   });
 
-  it("throws when embeddings not loaded", async () => {
-    const { search } = await import("../src/lib/search");
-    const embeddings = await import("../src/lib/embeddings");
-    vi.spyOn(embeddings, "getEmbeddings").mockReturnValue(null);
+  it("handles single paper above threshold", () => {
+    const papers = [makePaper(5, 5)];
+    const scores = new Float32Array([0.9]);
+    const result = computeFocusRegion(papers, scores, 0.7);
+    expect(result).not.toBeNull();
+    expect(result!.center[0]).toBeCloseTo(5, 1);
+    expect(result!.center[1]).toBeCloseTo(5, 1);
+  });
 
-    await expect(search("test")).rejects.toThrow("Embeddings not loaded");
+  it("returns center only (no zoom)", () => {
+    const papers = [
+      makePaper(0, 0),
+      makePaper(2, 2),
+    ];
+    const scores = new Float32Array([0.9, 0.8]);
+    const result = computeFocusRegion(papers, scores, 0.7);
+    expect(result).not.toBeNull();
+    expect(result).toHaveProperty("center");
+    expect(result).not.toHaveProperty("zoom");
   });
 });
