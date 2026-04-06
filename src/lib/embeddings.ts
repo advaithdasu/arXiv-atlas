@@ -8,34 +8,18 @@ export interface Paper {
   cluster_label: string;
 }
 
-let embeddingsArray: Float16Array | null = null;
-const embeddingDim = 384;
+export const EMBEDDING_DIM = 384;
 
-export async function loadEmbeddings(
-  paperCount: number
-): Promise<Float16Array> {
-  const res = await fetch(`${import.meta.env.BASE_URL}data/embeddings.bin`);
-  if (!res.ok) throw new Error(`Failed to load embeddings: ${res.status}`);
-  const buffer = await res.arrayBuffer();
-  const expected = paperCount * embeddingDim * 2;
-  if (buffer.byteLength !== expected) {
-    throw new Error(
-      `Embeddings size mismatch: got ${buffer.byteLength}, expected ${expected}`
-    );
-  }
-  embeddingsArray = new Float16Array(buffer);
-  return embeddingsArray;
-}
-
-export function getEmbeddings(): Float16Array | null {
-  return embeddingsArray;
-}
-
-export function cosineSimilarity(a: number[], b: Float16Array, offset: number): number {
+export function cosineSimilarity(
+  a: Float32Array | number[],
+  b: Float16Array,
+  offset: number,
+  dim: number = EMBEDDING_DIM
+): number {
   let dot = 0;
   let normA = 0;
   let normB = 0;
-  for (let i = 0; i < embeddingDim; i++) {
+  for (let i = 0; i < dim; i++) {
     const ai = a[i];
     const bi = Number(b[offset + i]);
     dot += ai * bi;
@@ -47,19 +31,64 @@ export function cosineSimilarity(a: number[], b: Float16Array, offset: number): 
   return dot / denom;
 }
 
-export function findTopK(
-  queryEmbedding: number[],
+export function computeAllScores(
+  queryEmbedding: Float32Array,
   embeddings: Float16Array,
+  dim: number
+): Float32Array {
+  const n = embeddings.length / dim;
+  const scores = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    scores[i] = cosineSimilarity(queryEmbedding, embeddings, i * dim, dim);
+  }
+  return scores;
+}
+
+export function extractTopK(
+  scores: Float32Array,
   k: number
 ): { index: number; score: number }[] {
-  const n = embeddings.length / embeddingDim;
-  const scores: { index: number; score: number }[] = [];
-
-  for (let i = 0; i < n; i++) {
-    const score = cosineSimilarity(queryEmbedding, embeddings, i * embeddingDim);
-    scores.push({ index: i, score });
+  // Use a simple partial sort — for k=10 out of 108k, this is faster than full sort
+  const topK: { index: number; score: number }[] = [];
+  for (let i = 0; i < scores.length; i++) {
+    const score = scores[i];
+    if (topK.length < k) {
+      topK.push({ index: i, score });
+      if (topK.length === k) topK.sort((a, b) => a.score - b.score);
+    } else if (score > topK[0].score) {
+      topK[0] = { index: i, score };
+      topK.sort((a, b) => a.score - b.score);
+    }
   }
+  topK.sort((a, b) => b.score - a.score);
+  return topK;
+}
 
-  scores.sort((a, b) => b.score - a.score);
-  return scores.slice(0, k);
+/**
+ * Non-linear score normalization using a sigmoid curve.
+ * Stretches the typical cosine sim range (0.1-0.5) into a perceptually
+ * useful 0-1 range. The midpoint is the median score and steepness
+ * is calibrated to the score spread (IQR).
+ */
+export function normalizeScores(scores: Float32Array): Float32Array {
+  const n = scores.length;
+  if (n === 0) return new Float32Array(0);
+
+  // Find median and IQR for adaptive sigmoid
+  const sorted = Float32Array.from(scores).sort();
+  const median = sorted[Math.floor(n * 0.5)];
+  const q25 = sorted[Math.floor(n * 0.25)];
+  const q75 = sorted[Math.floor(n * 0.75)];
+  const iqr = q75 - q25 || 0.1; // avoid division by zero
+
+  // Steepness: higher = sharper cutoff around median
+  // Scale so that scores 1 IQR above median map to ~0.73
+  const k = 2 / iqr;
+
+  const normalized = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    // Sigmoid: 1 / (1 + exp(-k * (x - median)))
+    normalized[i] = 1 / (1 + Math.exp(-k * (scores[i] - median)));
+  }
+  return normalized;
 }
