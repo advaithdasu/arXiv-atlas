@@ -3,6 +3,7 @@ import toast, { Toaster } from "react-hot-toast";
 import Map from "./components/Map";
 import SearchBar from "./components/SearchBar";
 import Sidebar from "./components/Sidebar";
+import MobilePopup from "./components/MobilePopup";
 import { loadEmbeddings, type Paper } from "./lib/embeddings";
 import { search, type SearchResult } from "./lib/search";
 import "./App.css";
@@ -106,6 +107,10 @@ export default function App() {
         hoveredPaper={hoveredPaper}
         selectedPaper={selectedPaper}
         onClearSelected={() => setSelectedPaper(null)}
+      />
+      <MobilePopup
+        paper={selectedPaper}
+        onClose={() => setSelectedPaper(null)}
       />
     </div>
   );

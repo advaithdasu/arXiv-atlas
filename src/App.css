@@ -238,3 +238,48 @@
   color: var(--text-muted);
   max-width: 400px;
 }
+
+/* Mobile popup card (shown instead of sidebar) */
+.mobile-popup {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    display: none;
+  }
+
+  .ui-overlay {
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 32px);
+  }
+
+  .search-bar {
+    width: 100%;
+  }
+
+  .search-bar input {
+    width: 100%;
+  }
+
+  .mobile-popup {
+    display: block;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding: 16px;
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  .mobile-popup .hover-card {
+    margin-bottom: 0;
+  }
+}
