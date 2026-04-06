@@ -1,5 +1,12 @@
+import { useMemo } from "react";
 import type { Paper } from "../lib/embeddings";
 import type { SearchResult } from "../lib/search";
+import { latexToHtml } from "../lib/latex";
+
+function PaperTitle({ title }: { title: string }) {
+  const html = useMemo(() => latexToHtml(title), [title]);
+  return <span dangerouslySetInnerHTML={{ __html: html }} />;
+}
 
 interface SidebarProps {
   papers: Paper[];
@@ -25,7 +32,7 @@ export default function Sidebar({ papers, results, hoveredPaper, selectedPaper, 
           <h2 className="section-label">Selected</h2>
           <div className="hover-card">
             <div className="hover-card-header">
-              <h3>{selectedPaper.title}</h3>
+              <h3><PaperTitle title={selectedPaper.title} /></h3>
               <button className="close-btn" onClick={onClearSelected} aria-label="Close">
                 ×
               </button>
@@ -52,7 +59,7 @@ export default function Sidebar({ papers, results, hoveredPaper, selectedPaper, 
         <div className="sidebar-section">
           <h2 className="section-label">Hovering</h2>
           <div className="hover-card">
-            <h3>{hoveredPaper.title}</h3>
+            <h3><PaperTitle title={hoveredPaper.title} /></h3>
             <a
               href={`https://arxiv.org/abs/${hoveredPaper.id}`}
               target="_blank"
@@ -85,7 +92,7 @@ export default function Sidebar({ papers, results, hoveredPaper, selectedPaper, 
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {paper.title}
+                    <PaperTitle title={paper.title} />
                   </a>
                   <span className="result-score">
                     {(r.score * 100).toFixed(0)}%
