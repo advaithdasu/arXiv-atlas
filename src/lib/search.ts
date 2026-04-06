@@ -12,7 +12,7 @@ async function embedQuery(text: string): Promise<number[]> {
   abortController = new AbortController();
 
   const doFetch = () =>
-    fetch("/api/embed", {
+    fetch(`${import.meta.env.BASE_URL}api/embed`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
