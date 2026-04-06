@@ -27,8 +27,8 @@ dist-ssr
 
 TODOS.md
 
+.vercel
+
 # Pipeline checkpoints
 pipeline/embeddings_raw.npy
 pipeline/umap_coords.npy
-
-.vercel

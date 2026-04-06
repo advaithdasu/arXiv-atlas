@@ -14,7 +14,7 @@ let embeddingDim = 384;
 export async function loadEmbeddings(
   paperCount: number
 ): Promise<Float16Array> {
-  const res = await fetch("/data/embeddings.bin");
+  const res = await fetch(`${import.meta.env.BASE_URL}data/embeddings.bin`);
   if (!res.ok) throw new Error(`Failed to load embeddings: ${res.status}`);
   const buffer = await res.arrayBuffer();
   const expected = paperCount * embeddingDim * 2;

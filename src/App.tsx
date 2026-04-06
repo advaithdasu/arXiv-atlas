@@ -27,7 +27,7 @@ export default function App() {
 
   // Load papers (final.json)
   useEffect(() => {
-    fetch("/data/final.json")
+    fetch(`${import.meta.env.BASE_URL}data/final.json`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
