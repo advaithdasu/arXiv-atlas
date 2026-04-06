@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import DeckGL from "@deck.gl/react";
 import { ScatterplotLayer } from "@deck.gl/layers";
 import type { Paper } from "../lib/embeddings";
@@ -29,10 +29,12 @@ interface MapProps {
   papers: Paper[];
   searchResults: SearchResult[] | null;
   onHover: (paper: Paper | null) => void;
+  onClick: (paper: Paper | null) => void;
 }
 
-export default function Map({ papers, searchResults, onHover }: MapProps) {
+export default function Map({ papers, searchResults, onHover, onClick }: MapProps) {
   const [viewState, setViewState] = useState(INITIAL_VIEW_STATE);
+  const hoveredRef = React.useRef<Paper | null>(null);
 
   const highlightSet = useMemo(() => {
     if (!searchResults) return null;
@@ -41,15 +43,16 @@ export default function Map({ papers, searchResults, onHover }: MapProps) {
     return set;
   }, [searchResults]);
 
+  const pointSize = Math.min(6, Math.max(0.15, Math.pow(2, viewState.zoom - 6)));
+
   const layer = useMemo(
     () =>
       new ScatterplotLayer<Paper>({
         id: "papers",
         data: papers,
         getPosition: (d) => [d.x, d.y],
-        getRadius: 0.15,
-        radiusMinPixels: 2,
-        radiusMaxPixels: 8,
+        getRadius: pointSize,
+        radiusUnits: "pixels" as const,
         getFillColor: (d, { index }) => {
           if (highlightSet) {
             if (highlightSet.has(index)) return HIGHLIGHT_COLOR;
@@ -63,15 +66,21 @@ export default function Map({ papers, searchResults, onHover }: MapProps) {
           getFillColor: [highlightSet],
         },
       }),
-    [papers, highlightSet]
+    [papers, highlightSet, pointSize]
   );
 
   const handleHover = useCallback(
     (info: { object?: Paper }) => {
-      onHover(info.object ?? null);
+      const paper = info.object ?? null;
+      hoveredRef.current = paper;
+      onHover(paper);
     },
     [onHover]
   );
+
+  const handleClick = useCallback(() => {
+    onClick(hoveredRef.current);
+  }, [onClick]);
 
   return (
     <DeckGL
@@ -80,6 +89,7 @@ export default function Map({ papers, searchResults, onHover }: MapProps) {
       controller={true}
       layers={[layer]}
       onHover={handleHover}
+      onClick={handleClick}
       getCursor={({ isHovering }) => (isHovering ? "pointer" : "grab")}
     />
   );

@@ -23,6 +23,7 @@ export default function App() {
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
   const [hoveredPaper, setHoveredPaper] = useState<Paper | null>(null);
+  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
   const [webglSupported] = useState(checkWebGL);
 
   // Load papers (final.json)
@@ -84,6 +85,7 @@ export default function App() {
             papers={papers}
             searchResults={searchResults}
             onHover={setHoveredPaper}
+            onClick={setSelectedPaper}
           />
         )}
       </div>
@@ -102,6 +104,8 @@ export default function App() {
         papers={papers}
         results={searchResults}
         hoveredPaper={hoveredPaper}
+        selectedPaper={selectedPaper}
+        onClearSelected={() => setSelectedPaper(null)}
       />
     </div>
   );
