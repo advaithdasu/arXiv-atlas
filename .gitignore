@@ -31,6 +31,4 @@ TODOS.md
 pipeline/embeddings_raw.npy
 pipeline/umap_coords.npy
 
-# Pipeline output (large files, deployed via Vercel CDN)
-public/data/embeddings.bin
-public/data/final.json
+.vercel
