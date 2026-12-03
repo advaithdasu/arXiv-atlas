@@ -18,9 +18,10 @@ PUBLIC_DATA_DIR = SCRIPT_DIR.parent / "public" / "data"
 
 EMBEDDINGS_CHECKPOINT = PIPELINE_DIR / "embeddings_raw.npy"
 UMAP_CHECKPOINT = PIPELINE_DIR / "umap_coords.npy"
+# Paper IDs (in row order) that the checkpoints above were computed for.
+CHECKPOINT_IDS = PIPELINE_DIR / "checkpoint_ids.json"
 FINAL_JSON = PUBLIC_DATA_DIR / "final.json"
 EMBEDDINGS_BIN = PUBLIC_DATA_DIR / "embeddings.bin"
-
 
 # ---------------------------------------------------------------------------
 # Step 1: Verify dataset
@@ -138,16 +139,36 @@ def stream_and_filter(dataset_name: str) -> list[dict]:
 # Step 3: Embed
 # ---------------------------------------------------------------------------
 
+def check_checkpoint_ids(papers: list[dict], checkpoint: Path):
+    """Fail if a checkpoint was computed for a different paper list or order.
+
+    A row-count check alone isn't enough: a different set of papers with the
+    same count would silently pair each title with someone else's embedding.
+    """
+    ids = [p["id"] for p in papers]
+    if not CHECKPOINT_IDS.exists():
+        # Checkpoint predates ID tracking: fall back to a row-count check.
+        rows = np.load(str(checkpoint), mmap_mode="r").shape[0]
+        if rows != len(ids):
+            raise SystemExit(
+                f"{checkpoint} has {rows} rows but there are {len(ids)} papers. "
+                "Delete the checkpoint to recompute."
+            )
+        CHECKPOINT_IDS.write_text(json.dumps(ids))
+        return
+    if json.loads(CHECKPOINT_IDS.read_text()) != ids:
+        raise SystemExit(
+            f"{checkpoint} was computed for a different paper list. "
+            "Delete the .npy checkpoints and checkpoint_ids.json to recompute."
+        )
+
+
 def embed_papers(papers: list[dict]) -> np.ndarray:
     """Embed abstracts using sentence-transformers. Returns (N, 384) float32 array."""
     if EMBEDDINGS_CHECKPOINT.exists():
         print(f"[Step 3] Loading cached embeddings from {EMBEDDINGS_CHECKPOINT}")
-        embeddings = np.load(str(EMBEDDINGS_CHECKPOINT))
-        assert embeddings.shape[0] == len(papers), (
-            f"Checkpoint has {embeddings.shape[0]} rows but we have {len(papers)} papers. "
-            "Delete the checkpoint to re-embed."
-        )
-        return embeddings
+        check_checkpoint_ids(papers, EMBEDDINGS_CHECKPOINT)
+        return np.load(str(EMBEDDINGS_CHECKPOINT))
 
     from sentence_transformers import SentenceTransformer
 
@@ -171,6 +192,8 @@ def embed_papers(papers: list[dict]) -> np.ndarray:
     print(f"[Step 3] Embeddings shape: {embeddings.shape}")
 
     np.save(str(EMBEDDINGS_CHECKPOINT), embeddings)
+    CHECKPOINT_IDS.write_text(json.dumps([p["id"] for p in papers]))
+    UMAP_CHECKPOINT.unlink(missing_ok=True)  # computed from the old embeddings
     print(f"[Step 3] Saved checkpoint: {EMBEDDINGS_CHECKPOINT}")
 
     return embeddings
@@ -196,7 +219,13 @@ def cluster_papers(papers: list[dict], embeddings: np.ndarray) -> tuple[list[int
     for i, paper in enumerate(papers):
         cluster_docs[labels[i]] += " " + paper["title"]
 
-    vectorizer = TfidfVectorizer(stop_words="english", max_features=10_000)
+    # Tokens must contain a letter, so LaTeX fragments like "_2" from "CrI_2"
+    # can't become cluster labels ("3d", "6g" etc. are still kept).
+    vectorizer = TfidfVectorizer(
+        stop_words="english",
+        max_features=10_000,
+        token_pattern=r"(?u)\b(?=\w*[a-zA-Z])\w\w+\b",
+    )
     tfidf_matrix = vectorizer.fit_transform(cluster_docs)
     feature_names = vectorizer.get_feature_names_out()
 
@@ -220,10 +249,11 @@ def cluster_papers(papers: list[dict], embeddings: np.ndarray) -> tuple[list[int
 # Step 5: UMAP
 # ---------------------------------------------------------------------------
 
-def reduce_umap(embeddings: np.ndarray) -> np.ndarray:
+def reduce_umap(papers: list[dict], embeddings: np.ndarray) -> np.ndarray:
     """UMAP to 2D. Returns (N, 2) array."""
     if UMAP_CHECKPOINT.exists():
         print(f"[Step 5] Loading cached UMAP coords from {UMAP_CHECKPOINT}")
+        check_checkpoint_ids(papers, UMAP_CHECKPOINT)
         coords = np.load(str(UMAP_CHECKPOINT))
         assert coords.shape[0] == embeddings.shape[0], (
             f"Checkpoint has {coords.shape[0]} rows but we have {embeddings.shape[0]} embeddings. "
@@ -325,7 +355,7 @@ if __name__ == "__main__":
     papers = stream_and_filter(dataset_name)
     embeddings = embed_papers(papers)
     cluster_ids, cluster_labels = cluster_papers(papers, embeddings)
-    coords = reduce_umap(embeddings)
+    coords = reduce_umap(papers, embeddings)
     export(papers, coords, cluster_ids, cluster_labels, embeddings)
     validate(papers, embeddings, cluster_ids)
     print("\nDone.")

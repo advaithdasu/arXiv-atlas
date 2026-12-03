@@ -76,6 +76,7 @@ function handleSearch(text: string, requestId: number) {
     self.postMessage({
       type: "error",
       phase: "search",
+      requestId,
       message: "Not ready yet",
     });
     return;
@@ -106,6 +107,7 @@ function handleSearch(text: string, requestId: number) {
       self.postMessage({
         type: "error",
         phase: "search",
+        requestId,
         message: err instanceof Error ? err.message : "Search failed",
       });
     }

@@ -5,7 +5,7 @@ import SearchBar from "./components/SearchBar";
 import Sidebar from "./components/Sidebar";
 import MobilePopup from "./components/MobilePopup";
 import { type Paper, normalizeScores } from "./lib/embeddings";
-import { initSearch, search, type SearchResult } from "./lib/search";
+import { cancelSearch, initSearch, search, type SearchResult } from "./lib/search";
 import "./App.css";
 
 function checkWebGL(): boolean {
@@ -73,6 +73,10 @@ export default function App() {
   }, []);
 
   const handleClear = useCallback(() => {
+    // Drop any in-flight search so its result can't repaint the map after the
+    // input has been cleared.
+    cancelSearch();
+    setSearching(false);
     setNormalizedScores(null);
     setTopResults(null);
   }, []);

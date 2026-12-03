@@ -1,65 +1,43 @@
 import { describe, it, expect } from "vitest";
-import { computeAllScores, extractTopK, normalizeScores } from "../src/lib/embeddings";
-
-// Test helper: cosine similarity with configurable dim
-function cosineSimilarityN(
-  a: Float32Array | number[],
-  b: Float16Array,
-  offset: number,
-  dim: number
-): number {
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (let i = 0; i < dim; i++) {
-    const ai = a[i];
-    const bi = Number(b[offset + i]);
-    dot += ai * bi;
-    normA += ai * ai;
-    normB += bi * bi;
-  }
-  const denom = Math.sqrt(normA) * Math.sqrt(normB);
-  if (denom === 0) return 0;
-  return dot / denom;
-}
+import { cosineSimilarity, computeAllScores, extractTopK, normalizeScores } from "../src/lib/embeddings";
 
 describe("cosineSimilarity", () => {
   it("returns 1 for identical vectors", () => {
     const a = new Float32Array([1, 0, 0]);
     const b = new Float16Array([1, 0, 0]);
-    expect(cosineSimilarityN(a, b, 0, 3)).toBeCloseTo(1, 5);
+    expect(cosineSimilarity(a, b, 0, 3)).toBeCloseTo(1, 5);
   });
 
   it("returns 0 for orthogonal vectors", () => {
     const a = new Float32Array([1, 0, 0]);
     const b = new Float16Array([0, 1, 0]);
-    expect(cosineSimilarityN(a, b, 0, 3)).toBeCloseTo(0, 5);
+    expect(cosineSimilarity(a, b, 0, 3)).toBeCloseTo(0, 5);
   });
 
   it("returns -1 for opposite vectors", () => {
     const a = new Float32Array([1, 0, 0]);
     const b = new Float16Array([-1, 0, 0]);
-    expect(cosineSimilarityN(a, b, 0, 3)).toBeCloseTo(-1, 5);
+    expect(cosineSimilarity(a, b, 0, 3)).toBeCloseTo(-1, 5);
   });
 
   it("returns 0 for zero vector", () => {
     const a = new Float32Array([1, 2, 3]);
     const b = new Float16Array([0, 0, 0]);
-    expect(cosineSimilarityN(a, b, 0, 3)).toBe(0);
+    expect(cosineSimilarity(a, b, 0, 3)).toBe(0);
   });
 
   it("handles offset correctly", () => {
     const a = new Float32Array([0, 1, 0]);
     // Two 3-dim vectors packed: [1,0,0, 0,1,0]
     const b = new Float16Array([1, 0, 0, 0, 1, 0]);
-    expect(cosineSimilarityN(a, b, 3, 3)).toBeCloseTo(1, 5); // second vector
-    expect(cosineSimilarityN(a, b, 0, 3)).toBeCloseTo(0, 5); // first vector
+    expect(cosineSimilarity(a, b, 3, 3)).toBeCloseTo(1, 5); // second vector
+    expect(cosineSimilarity(a, b, 0, 3)).toBeCloseTo(0, 5); // first vector
   });
 
   it("accepts Float32Array as first argument", () => {
     const a = new Float32Array([0.5, 0.5, 0]);
     const b = new Float16Array([1, 0, 0]);
-    const sim = cosineSimilarityN(a, b, 0, 3);
+    const sim = cosineSimilarity(a, b, 0, 3);
     expect(sim).toBeGreaterThan(0);
     expect(sim).toBeLessThan(1);
   });
@@ -155,6 +133,13 @@ describe("normalizeScores (sigmoid)", () => {
     expect(normalized[1]).toBeLessThan(normalized[2]);
     expect(normalized[0]).toBeLessThan(0.5);
     expect(normalized[2]).toBeGreaterThan(0.5);
+  });
+
+  it("maps a score 1 IQR above the median to sigmoid(2)", () => {
+    // 0..100: median 50, q25 25, q75 75 → IQR 50
+    const scores = Float32Array.from({ length: 101 }, (_, i) => i);
+    const normalized = normalizeScores(scores);
+    expect(normalized[100]).toBeCloseTo(1 / (1 + Math.exp(-2)), 4); // ≈ 0.881
   });
 
   it("returns Float32Array of same length", () => {
