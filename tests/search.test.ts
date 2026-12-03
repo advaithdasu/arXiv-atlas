@@ -52,6 +52,21 @@ describe("computeFocusRegion", () => {
     expect(result!.center[1]).toBeCloseTo(5, 1);
   });
 
+  it("defaults to the map's highlight threshold, ignoring merely above-median papers", () => {
+    // Many moderately-scored papers far away must not drag the camera off
+    // the small set that is actually highlighted.
+    const papers = [makePaper(10, 10), makePaper(10.2, 10)];
+    const scores = [0.999, 0.998];
+    for (let i = 0; i < 1000; i++) {
+      papers.push(makePaper(0, 0));
+      scores.push(0.9);
+    }
+    const result = computeFocusRegion(papers, new Float32Array(scores));
+    expect(result).not.toBeNull();
+    expect(result!.center[0]).toBeCloseTo(10.1, 1);
+    expect(result!.center[1]).toBeCloseTo(10, 1);
+  });
+
   it("returns center only (no zoom)", () => {
     const papers = [
       makePaper(0, 0),

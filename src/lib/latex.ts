@@ -13,7 +13,9 @@ const ACCENT_MAP: Record<string, Record<string, string>> = {
  * and strips remaining braces / unknown commands.
  */
 export function latexToHtml(raw: string): string {
-  let s = raw;
+  // Escape HTML first: the result is injected with dangerouslySetInnerHTML, and
+  // titles contain raw math like "$1<p<2$" that would otherwise parse as tags.
+  let s = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
   // LaTeX accents: \'{e}, \'e, \`{e}, \`e, etc.
   s = s.replace(/\\([`'^"~c])\{([a-zA-Z])\}/g, (_m, accent: string, ch: string) => {
@@ -24,7 +26,7 @@ export function latexToHtml(raw: string): string {
   });
 
   // Common LaTeX symbols
-  s = s.replace(/\\&/g, "&amp;");
+  s = s.replace(/\\&amp;/g, "&amp;");
   s = s.replace(/\\%/g, "%");
   s = s.replace(/\\#/g, "#");
   s = s.replace(/\\\$/g, "$");
@@ -71,8 +73,8 @@ export function latexToHtml(raw: string): string {
   s = s.replace(/\$/g, "");
 
   // Subscripts: _{...} or _X
-  s = s.replace(/\_\{([^}]*)\}/g, "<sub>$1</sub>");
-  s = s.replace(/\_([a-zA-Z0-9])/g, "<sub>$1</sub>");
+  s = s.replace(/_\{([^}]*)\}/g, "<sub>$1</sub>");
+  s = s.replace(/_([a-zA-Z0-9])/g, "<sub>$1</sub>");
 
   // Superscripts: ^{...} or ^X
   s = s.replace(/\^\{([^}]*)\}/g, "<sup>$1</sup>");

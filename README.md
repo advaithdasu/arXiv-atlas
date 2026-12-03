@@ -2,7 +2,7 @@
 
 ![arXiv Atlas](arxiv-atlas.png)
 
-An interactive map of 108,811 arXiv research papers published in 2026. Papers are positioned by semantic similarity, so related work clusters together naturally. Type a query and watch the map respond: matching papers light up while everything else fades, and the camera pans to the relevant region of science.
+An interactive map of 108,811 arXiv research papers published or revised in 2026. Papers are positioned by semantic similarity, so related work clusters together naturally. Type a query and watch the map respond: matching papers light up while everything else fades, and the camera pans to the relevant region of science.
 
 **[View →](https://dasu.dev/arxiv-atlas)**
 
@@ -18,7 +18,7 @@ Search runs entirely in the browser. When you type a query, a local copy of the 
 
 A Python pipeline (`pipeline/pipeline.py`) processes the raw dataset:
 
-1. **Data ingestion** — Streams ~108,811 papers from a public arXiv dataset on HuggingFace, filtering to 2026 publications
+1. **Data ingestion** — Streams ~108,811 papers from a public arXiv dataset on HuggingFace, keeping those published or revised in 2026
 2. **Embedding** — Each paper's abstract is embedded with `all-MiniLM-L6-v2` (sentence-transformers), producing a 384-dimensional vector per paper
 3. **Clustering** — K-means (k=30) runs on the full 384-dim embeddings to group related papers. Clustering is intentionally done in the original embedding space, not on the 2D UMAP output, because UMAP distorts inter-cluster distances to preserve local topology
 4. **Cluster labeling** — c-TF-IDF (class-based TF-IDF) generates labels for each cluster by finding terms that are distinctive to that cluster, rather than just frequent across all papers

@@ -13,7 +13,8 @@ type WorkerResult =
   | { type: "embeddings-ready" }
   | { type: "ready" }
   | { type: "result"; requestId: number; scores: Float32Array; topK: SearchResult[] }
-  | { type: "error"; phase: "init" | "search"; message: string };
+  | { type: "error"; phase: "init"; message: string }
+  | { type: "error"; phase: "search"; requestId: number; message: string };
 
 let worker: Worker | null = null;
 let isReady = false;
@@ -87,7 +88,8 @@ export function initSearch(
           worker = null;
           isReady = false;
           onError?.(msg.message);
-        } else if (pendingReject) {
+        } else if (msg.requestId === pendingRequestId && pendingReject) {
+          // Errors from superseded requests are ignored, like stale results
           pendingReject(new Error(msg.message));
           pendingResolve = null;
           pendingReject = null;
@@ -119,12 +121,7 @@ export async function search(query: string): Promise<SearchResponse> {
     throw new Error("Search not ready");
   }
 
-  // Cancel any pending search by replacing the resolve/reject
-  if (pendingReject) {
-    pendingReject(new Error("Cancelled"));
-    pendingResolve = null;
-    pendingReject = null;
-  }
+  cancelSearch();
 
   const requestId = nextRequestId++;
   pendingRequestId = requestId;
@@ -134,6 +131,19 @@ export async function search(query: string): Promise<SearchResponse> {
     pendingReject = reject;
     worker!.postMessage({ type: "search", text: query, requestId });
   });
+}
+
+/**
+ * Reject the in-flight search (if any) with "Cancelled" and make sure its
+ * result is discarded when the worker eventually posts it.
+ */
+export function cancelSearch(): void {
+  pendingRequestId = -1;
+  if (pendingReject) {
+    pendingReject(new Error("Cancelled"));
+    pendingResolve = null;
+    pendingReject = null;
+  }
 }
 
 export function isSearchReady(): boolean {

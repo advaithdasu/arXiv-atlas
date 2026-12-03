@@ -10,6 +10,13 @@ export interface Paper {
 
 export const EMBEDDING_DIM = 384;
 
+/**
+ * Normalized score at or above which a paper is drawn as a match on the map.
+ * With the sigmoid below (k = 2 / IQR) this is median + ~2.65 IQR, which in
+ * practice selects roughly the top 0.1–2% of papers for a query.
+ */
+export const HIGHLIGHT_THRESHOLD = 0.995;
+
 export function cosineSimilarity(
   a: Float32Array | number[],
   b: Float16Array,
@@ -81,8 +88,9 @@ export function normalizeScores(scores: Float32Array): Float32Array {
   const q75 = sorted[Math.floor(n * 0.75)];
   const iqr = q75 - q25 || 0.1; // avoid division by zero
 
-  // Steepness: higher = sharper cutoff around median
-  // Scale so that scores 1 IQR above median map to ~0.73
+  // Steepness: higher = sharper cutoff around median.
+  // With k = 2 / IQR, a score 1 IQR above the median maps to
+  // sigmoid(2) ≈ 0.88, and 2 IQR above maps to sigmoid(4) ≈ 0.98.
   const k = 2 / iqr;
 
   const normalized = new Float32Array(n);

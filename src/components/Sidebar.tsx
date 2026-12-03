@@ -19,7 +19,7 @@ export default function Sidebar({ papers, results, normalizedScores, hoveredPape
     <div className="sidebar">
       <h1 className="sidebar-title">arXiv Atlas</h1>
       <p className="sidebar-subtitle">
-        Interactive map of {papers.length.toLocaleString()} papers from 2026
+        Interactive map of {papers.length.toLocaleString()} papers published or revised in 2026
       </p>
 
       {selectedPaper && (
